@@ -1,0 +1,106 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sepsis-explainable-risk"
+version = "0.1.0"
+description = "Calibrated, fairness-audited, SHAP-explained ICU sepsis-onset risk as clinician decision support (not a diagnostic device)."
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "Tejal", email = "tejal@example.com" }]
+keywords = [
+  "sepsis", "mimic-iv", "clinical-ml", "calibration", "explainability",
+  "shap", "fairness", "decision-curve-analysis", "fastapi",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Scientific/Engineering :: Medical Science Apps.",
+]
+# PyTorch is intentionally a base dependency: model.py imports it lazily so the
+# CPU-only test path stays importable if torch is absent, but the spec stack is fixed.
+dependencies = [
+  "numpy>=1.26,<2.1",
+  "pandas>=2.1,<3.0",
+  "scikit-learn>=1.4,<2.0",
+  "scipy>=1.11",
+  "pydantic>=2.7,<3.0",
+  "fastapi>=0.111",
+  "uvicorn[standard]>=0.30",
+  "pyarrow>=15.0",
+  "joblib>=1.3",
+  "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+torch = ["torch>=2.3"]
+boosting = ["lightgbm>=4.2"]
+explain = ["shap>=0.45"]
+onnx = ["onnx>=1.16", "onnxruntime>=1.18"]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "httpx>=0.27",
+  "ruff>=0.5",
+  "mypy>=1.10",
+]
+all = [
+  "torch>=2.3",
+  "lightgbm>=4.2",
+  "shap>=0.45",
+  "onnx>=1.16",
+  "onnxruntime>=1.18",
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "httpx>=0.27",
+  "ruff>=0.5",
+  "mypy>=1.10",
+]
+
+[project.scripts]
+ser = "sepsis_risk.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/Tejal232/sepsis-explainable-risk"
+Issues = "https://github.com/Tejal232/sepsis-explainable-risk/issues"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RET"]
+ignore = ["E501", "B008"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+ignore_missing_imports = true
+warn_unused_ignores = false
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+  "slow: training or heavy numeric tests",
+  "network: requires dataset download or cloud credentials",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["src/sepsis_risk"]
+omit = ["src/sepsis_risk/cli.py"]

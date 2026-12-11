@@ -1,0 +1,69 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+venv/
+.venv/
+env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+
+# ---- Credentials and local config ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws-config
+credentials
+
+# ---- Clinical data: MIMIC-IV and eICU-CRD are covered by a data use agreement.
+# Never commit raw tables, derived patient-level extracts, or model inputs. ----
+data/raw/
+data/processed/
+data/derived/
+data/*.parquet
+data/*.csv
+data/*.csv.gz
+data/alerts.jsonl
+data/postgres/
+*.dcm
+mimiciv/
+eicu/
+
+# Fairness reports can contain subgroup counts tied to a cohort: keep them out of git
+# unless deliberately published as an aggregate, anonymised artefact.
+docs/fairness-report.md
+!docs/evaluation-plan.md
+!docs/architecture.md
+
+# ---- Model artefacts ----
+artifacts/
+*.joblib
+*.pkl
+*.pickle
+*.pt
+*.pth
+*.onnx
+mlruns/
+wandb/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- AWS / build ----
+.cfn/
+packaged.yaml
+template-packaged.yaml
+lambda_build/

@@ -1,0 +1,160 @@
+name: ci
+
+# GitHub-hosted ubuntu-latest is free for public repositories (2,000 min/month on the
+# free team plan). Nothing in this workflow touches AWS or downloads credentialed data:
+# the suite runs on the synthetic cohort generator in src/sepsis_risk/cohort.py.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install linters only
+        run: |
+          python -m pip install --upgrade pip
+          pip install "ruff>=0.5" "mypy>=1.10"
+      - name: ruff
+        run: ruff check src tests scripts
+      - name: mypy (advisory)
+        run: mypy src/sepsis_risk || true
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install CPU-only torch plus runtime deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy "pandas>=2.1,<3.0" "scikit-learn>=1.4,<2.0" scipy \
+            "pydantic>=2.7,<3.0" "fastapi>=0.111" pyarrow joblib python-dotenv
+          pip install "pytest>=8.0" "pytest-cov>=5.0" "httpx>=0.27"
+          # Optional extras are deliberately absent here: shap, lightgbm and onnxruntime
+          # must all degrade gracefully, and the tests assert that behaviour.
+      - name: Unit tests and coverage gate
+        env:
+          PYTHONPATH: src
+          SER_DATASET: synthetic
+          SER_ALLOW_DEMO_MODEL: "1"
+        run: pytest -q --cov=sepsis_risk --cov-report=term-missing --cov-fail-under=60
+
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pandas scikit-learn scipy pydantic fastapi pyarrow joblib python-dotenv
+      - name: End-to-end pipeline on synthetic cohort
+        env:
+          PYTHONPATH: src
+          SER_DATASET: synthetic
+        run: |
+          python scripts/build_cohort.py
+          python scripts/train.py --version ci
+          python scripts/evaluate.py --version ci
+      - name: Assert the metrics contract is complete
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          p = pathlib.Path("artifacts/ci/evaluation.json")
+          if not p.exists():
+              sys.exit("evaluation.json missing: the metrics contract was not emitted")
+          required = {
+              "auroc", "auprc", "brier", "calibration_slope", "calibration_intercept",
+              "expected_calibration_error", "net_benefit_at_threshold",
+              "net_benefit_treat_all", "net_benefit_treat_none",
+              "alerts_per_100_bed_days", "sensitivity_with_lead_time",
+              "max_subgroup_auroc_gap", "max_subgroup_mean_risk_gap",
+          }
+          m = json.loads(p.read_text())["metrics"]
+          missing = sorted(required - set(m))
+          if missing:
+              sys.exit(f"missing metric keys: {missing}")
+          print("metrics contract OK")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evaluation
+          path: artifacts/ci/evaluation.json
+          if-no-files-found: error
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build --target api -t ser-api:ci .
+      - name: Container healthcheck smoke test
+        run: |
+          docker run -d --name ser-api -e SER_ALLOW_DEMO_MODEL=1 -p 8000:8000 ser-api:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/healthz >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          docker logs ser-api
+          exit 1
+      - name: Decision-support disclaimer must be present in predictions
+        run: |
+          curl -fsS -X POST http://127.0.0.1:8000/predict \
+            -H 'content-type: application/json' \
+            -d '{"stay_id":"ci-1","age":67,"sex":"M","hour_of_stay":14,
+                 "observations":[{"hour":14,"heart_rate":112,"map_mmhg":58,
+                 "respiratory_rate":26,"spo2":93,"temperature_c":38.4,
+                 "lactate":3.1,"creatinine":1.9,"bilirubin":2.4,"platelets":96,"gcs":12}]}' \
+            | python -c "import json,sys; d=json.load(sys.stdin); assert d['role']=='decision_support'; assert d['disclaimer']; assert d['top_reasons']; print('api contract OK')"
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: No credentialed clinical data or secrets may be tracked
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -Eiq 'data/raw/|\.parquet$|\.csv\.gz$|\.env$'; then
+            echo "Tracked file looks like credentialed clinical data or a secret file." >&2
+            exit 1
+          fi
+          if grep -REql '(AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY)' --exclude-dir=.git .; then
+            echo "Possible credential material found." >&2
+            exit 1
+          fi
+          echo "repository hygiene OK"

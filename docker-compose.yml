@@ -1,0 +1,94 @@
+# Local, $0. Nothing here runs 24/7 unless you ask it to.
+#   docker compose up api                     -> decision-support API on :8000
+#   docker compose --profile train run train  -> one-shot pipeline, then exits
+#   docker compose --profile db run db        -> Postgres only if you use the
+#                                                MIT-LCP sepsis3.sql cohort path
+
+name: sepsis-explainable-risk
+
+services:
+  api:
+    build:
+      context: .
+      target: api
+    image: ser-api:local
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      SER_ALLOW_DEMO_MODEL: "1"
+      SER_ARTIFACT_DIR: /app/artifacts
+      SER_ALERT_LOG: /app/data/alerts.jsonl
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+  train:
+    build:
+      context: .
+      target: train
+    image: ser-train:local
+    profiles: ["train"]
+    env_file:
+      - .env
+    environment:
+      SER_DATA_DIR: /app/data
+      SER_PROCESSED_DIR: /app/data/processed
+      SER_ARTIFACT_DIR: /app/artifacts
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - ./src:/app/src
+      - ./scripts:/app/scripts
+    # Override for a single stage, e.g.:
+    #   docker compose --profile train run train python scripts/evaluate.py
+    command: ["python", "scripts/build_cohort.py"]
+    # Memory ceiling mirrors the laptop-class target (32 GB host, well under it).
+    deploy:
+      resources:
+        limits:
+          memory: 24g
+    restart: "no"
+
+  db:
+    image: postgres:15
+    profiles: ["db"]
+    environment:
+      POSTGRES_USER: ser
+      POSTGRES_PASSWORD: ser-local-only
+      POSTGRES_DB: mimic
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    shm_size: 1gb
+    restart: "no"
+
+  test:
+    build:
+      context: .
+      target: train
+    image: ser-test:local
+    profiles: ["test"]
+    environment:
+      PYTHONPATH: /app/src
+      SER_ALLOW_DEMO_MODEL: "1"
+      SER_DATASET: synthetic
+    volumes:
+      - ./src:/app/src
+      - ./tests:/app/tests
+      - ./scripts:/app/scripts
+      - ./pyproject.toml:/app/pyproject.toml
+    command: ["pytest", "-q", "--maxfail=1"]
+    restart: "no"
+
+volumes:
+  pgdata:

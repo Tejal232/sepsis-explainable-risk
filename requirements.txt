@@ -1,0 +1,39 @@
+# Runtime + training baseline. Python 3.11.
+# Pinned with compatible-release ranges so the free-tier demo build stays reproducible.
+numpy>=1.26,<2.1
+pandas>=2.1,<3.0
+scikit-learn>=1.4,<2.0
+scipy>=1.11
+pydantic>=2.7,<3.0
+fastapi>=0.111
+uvicorn[standard]>=0.30
+pyarrow>=15.0
+joblib>=1.3
+python-dotenv>=1.0
+
+# Deep model (src/sepsis_risk/model.py imports torch lazily; the CPU wheel is enough
+# for the 24-hour-window GRU in this project, so no GPU instance is needed).
+# Install with: pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.3
+
+# Tabular booster used for baseline B2 and exact TreeSHAP.
+lightgbm>=4.2
+
+# Explanations. If shap cannot be installed on the target platform, shap_explain.py
+# falls back to integrated gradients (torch) or deterministic permutation attribution.
+shap>=0.45
+
+# Lambda / edge packaging path.
+onnx>=1.16
+onnxruntime>=1.18
+
+# Dev / CI.
+pytest>=8.0
+pytest-cov>=5.0
+httpx>=0.27
+ruff>=0.5
+mypy>=1.10
+
+# Optional, only when the Postgres cohort SQL path is used instead of DuckDB:
+# psycopg[binary]>=3.1
+# duckdb>=1.0
