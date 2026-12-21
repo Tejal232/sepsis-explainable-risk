@@ -18,7 +18,6 @@ from sepsis_risk.features import (
     serving_features,
 )
 
-
 # ---------------------------------------------------------------------------
 # Trailing windows are strictly backward-looking
 # ---------------------------------------------------------------------------

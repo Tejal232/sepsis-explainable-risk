@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -23,7 +23,7 @@ import pandas as pd
 from .calibration import CalibrationBundle, TemperatureScaler
 from .config import PLAUSIBLE_RANGES, Settings, load_settings
 from .features import FeaturePrep, build_feature_frame, serving_features
-from .model import LogisticBaseline, PROB_FLOOR
+from .model import PROB_FLOOR, LogisticBaseline
 from .shap_explain import Reason, reason_text, signed_perturbation_attribution, top_reasons
 
 DISCLAIMER = (
@@ -207,7 +207,7 @@ def _rebuild_calibrator(payload: dict[str, Any]) -> CalibrationBundle:
         return np.clip(np.asarray(scores, "float64"), PROB_FLOOR, 1 - PROB_FLOOR)
 
     if name == "platt":
-        from .calibration import PlattScaler, logit, sigmoid
+        from .calibration import PlattScaler
 
         scaler = PlattScaler(float(params.get("slope", 1.0)), float(params.get("intercept", 0.0)))
         return CalibrationBundle(name, scaler, params)
@@ -254,7 +254,7 @@ def bootstrap_demo_bundle(settings: Settings | None = None) -> RiskBundle:
     cohort = build_cohort(raw, s)
     splits = temporal_split(cohort.stays, s.train_fraction, s.calibration_fraction)
     frame = build_feature_frame(cohort, s)
-    columns = [c for c in frame.columns if c not in ("stay_id", "subject_id", "hour", "y")]
+    [c for c in frame.columns if c not in ("stay_id", "subject_id", "hour", "y")]
     train, cal, _test, prep, spec = split_features(
         frame, splits.train_stays, splits.calibration_stays, splits.test_stays, s
     )
@@ -493,10 +493,8 @@ def lambda_handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]
         if path.endswith("/batch"):
             items = payload if isinstance(payload, list) else payload.get("requests", [])
             return _http(200, [score_request(PredictRequest(**item)) for item in items[:64]])
-        if _HAVE_PYDANTIC:
-            request = PredictRequest(**payload)
-        else:  # pragma: no cover
-            request = payload  # type: ignore[assignment]
+        # pragma: no cover - payload passthrough when pydantic is absent
+        request = PredictRequest(**payload) if _HAVE_PYDANTIC else payload  # type: ignore[assignment]
         return _http(200, score_request(request))
     except (ValueError, TypeError) as exc:
         return _http(422, {"error": str(exc), "role": ROLE, "disclaimer": DISCLAIMER})

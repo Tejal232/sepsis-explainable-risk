@@ -12,9 +12,10 @@ against.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -79,7 +80,7 @@ class LogisticBaseline:
         self._mean: np.ndarray | None = None
         self._std: np.ndarray | None = None
 
-    def fit(self, x: np.ndarray, y: np.ndarray) -> "LogisticBaseline":
+    def fit(self, x: np.ndarray, y: np.ndarray) -> LogisticBaseline:
         from sklearn.linear_model import LogisticRegression
 
         x = np.asarray(x, dtype="float64")
@@ -130,7 +131,7 @@ class SofaOnlyBaseline:
         self._inner = LogisticBaseline(alpha=1e-6, class_weight=None)
         self._column = SOFA_TOTAL
 
-    def fit(self, x: np.ndarray | pd.DataFrame, y: np.ndarray) -> "SofaOnlyBaseline":
+    def fit(self, x: np.ndarray | pd.DataFrame, y: np.ndarray) -> SofaOnlyBaseline:
         values = self._extract(x)
         self._inner.fit(values.reshape(-1, 1), y)
         return self
@@ -157,19 +158,19 @@ class LightGBMWrapper:
             import lightgbm as lgb  # type: ignore
         except ImportError as exc:  # pragma: no cover
             raise ImportError("lightgbm is an optional extra: pip install lightgbm") from exc
-        defaults = dict(
-            objective="binary",
-            n_estimators=400,
-            learning_rate=0.05,
-            num_leaves=31,
-            min_child_samples=40,
-            subsample=0.9,
-            colsample_bytree=0.8,
-            reg_lambda=1.0,
-            random_state=42,
-            n_jobs=2,
-            verbose=-1,
-        )
+        defaults = {
+            "objective": "binary",
+            "n_estimators": 400,
+            "learning_rate": 0.05,
+            "num_leaves": 31,
+            "min_child_samples": 40,
+            "subsample": 0.9,
+            "colsample_bytree": 0.8,
+            "reg_lambda": 1.0,
+            "random_state": 42,
+            "n_jobs": 2,
+            "verbose": -1,
+        }
         defaults.update(params)
         self._model = lgb.LGBMClassifier(**defaults)
 
@@ -230,7 +231,7 @@ def build_sequences(
     for sid, g in data.groupby("stay_id", sort=False):
         block = arrays[sid]
         hours = g["hour"].to_numpy()
-        for pos, t in enumerate(hours):
+        for pos, _t in enumerate(hours):
             start = max(0, pos - window + 1)
             chunk = block[start : pos + 1]
             if chunk.shape[0] < window:
@@ -303,7 +304,7 @@ class GRUModelWrapper:
         statics: np.ndarray,
         y: np.ndarray,
         validation: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None,
-    ) -> "GRUModelWrapper":
+    ) -> GRUModelWrapper:
         torch, module = _module()
         torch.manual_seed(self.seed)
         self.n_channels = int(sequences.shape[2])

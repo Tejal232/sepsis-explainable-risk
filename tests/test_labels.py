@@ -28,7 +28,6 @@ from sepsis_risk.labels import (
     suspicion_of_infection,
 )
 
-
 # ---------------------------------------------------------------------------
 # Lead-time window and the future-leak guard
 # ---------------------------------------------------------------------------
@@ -154,7 +153,7 @@ def test_add_sofa_columns_totals_all_six_components():
 def test_suspicion_of_infection_is_within_window_both_directions():
     hours = np.arange(0, 11)
     flags = suspicion_of_infection(hours, culture_hours=[5], antibiotic_hours=[], window_hours=2)
-    assert [int(h) for h, f in zip(hours, flags) if f] == [3, 4, 5, 6, 7]
+    assert [int(h) for h, f in zip(hours, flags, strict=False) if f] == [3, 4, 5, 6, 7]
     # No events at all => never suspected.
     assert not suspicion_of_infection(hours, [], [], 2).any()
 

@@ -7,8 +7,8 @@ alerts per 100 bed-days, and the lead-time distribution of detected onsets.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Sequence
 
 import numpy as np
 import pandas as pd

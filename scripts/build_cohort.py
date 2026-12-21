@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from sepsis_risk.cli import stage_cohort, _configure  # noqa: E402
+from sepsis_risk.cli import _configure, stage_cohort  # noqa: E402
 from sepsis_risk.config import load_settings  # noqa: E402
 
 

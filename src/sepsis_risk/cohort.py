@@ -16,14 +16,14 @@ its numbers. It is a plumbing test with realistic column names.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 import pandas as pd
 
-from .config import LAB_COLUMNS, Settings, VITAL_COLUMNS
+from .config import LAB_COLUMNS, VITAL_COLUMNS, Settings
 from .labels import LabelConfig, build_sepsis3_labels, make_patient_hour_matrix
 
 HOUR_COLS: tuple[str, ...] = VITAL_COLUMNS + LAB_COLUMNS + ("vasopressor_equiv", "ventilated")
@@ -118,7 +118,7 @@ def synthetic_stays(
         if septic:
             progress = np.clip((hours - (t_true - prodrome)) / prodrome, 0.0, 1.0)
             post = np.clip((hours - t_true) / prodrome, 0.0, 1.0)
-        noise = lambda scale: rng.normal(0.0, scale, size=hours.shape)  # noqa: E731
+        noise = lambda scale, _h=hours: rng.normal(0.0, scale, size=_h.shape)  # noqa: E731
 
         chronic_bili = float(rng.uniform(1.4, 3.0)) if chronic else 0.0
         chronic_plt = float(rng.uniform(95, 145)) if chronic else 0.0
@@ -242,10 +242,7 @@ def filter_cohort(stays: pd.DataFrame, cfg: LabelConfig) -> pd.DataFrame:
     if "age" in out.columns:
         out = out[pd.to_numeric(out["age"], errors="coerce") >= 18]
     out = out[pd.to_numeric(out["los_hours"], errors="coerce") >= cfg.min_los_hours]
-    if "intime" in out.columns:
-        out = out.sort_values(["subject_id", "intime"])
-    else:
-        out = out.sort_values("stay_id")
+    out = out.sort_values(["subject_id", "intime"]) if "intime" in out.columns else out.sort_values("stay_id")
     out = out.drop_duplicates(subset=["subject_id"], keep="first")
     return out.reset_index(drop=True)
 

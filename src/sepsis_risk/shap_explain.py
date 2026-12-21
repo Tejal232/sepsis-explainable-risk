@@ -14,8 +14,9 @@ returns "lactate rising 0.42 mmol/L per hour over 6 h" rather than "feature_41".
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
-from typing import Any, Sequence
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd

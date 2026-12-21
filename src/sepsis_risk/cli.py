@@ -114,7 +114,7 @@ def stage_train(settings: Settings, *, version: str | None = None, kinds: tuple[
     from .calibration import calibration_report, select_calibrator
     from .cohort import temporal_split
     from .features import split_features
-    from .model import LogisticBaseline, build_model
+    from .model import build_model
     from .utility import choose_threshold
 
     version = version or settings.model_version
@@ -174,7 +174,7 @@ def stage_evaluate(settings: Settings, *, version: str | None = None) -> dict[st
     from .cohort import temporal_split
     from .fairness import equity_report, render_markdown
     from .features import split_features
-    from .utility import decision_curve, lead_time_table, lead_time_stats, sensitivity_with_lead_time, utility_report
+    from .utility import decision_curve, lead_time_stats, lead_time_table, sensitivity_with_lead_time, utility_report
 
     version = version or settings.model_version
     frame, labels = _load_cohort_frame(settings)
@@ -204,7 +204,7 @@ def stage_evaluate(settings: Settings, *, version: str | None = None) -> dict[st
         if np.any(y > 0.5) and prevalence > 0
         else float("nan"),
     }
-    metrics.update({k: v for k, v in calibration_report(y, scored["p_calibrated"].to_numpy("float64")).items()})
+    metrics.update(dict(calibration_report(y, scored["p_calibrated"].to_numpy("float64")).items()))
 
     tau = float(bundle.threshold)
     utility = utility_report(scored, scored["p_calibrated"].to_numpy("float64"), tau=tau)

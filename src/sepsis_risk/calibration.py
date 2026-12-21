@@ -11,8 +11,8 @@ scipy, so it runs identically in Lambda, in the notebook, and in CI.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -236,7 +236,7 @@ class TemperatureScaler:
 
     temperature: float = 1.0
 
-    def fit(self, scores: np.ndarray, y: np.ndarray) -> "TemperatureScaler":
+    def fit(self, scores: np.ndarray, y: np.ndarray) -> TemperatureScaler:
         z = logit(np.asarray(scores, dtype="float64"))
         target = np.asarray(y, dtype="float64")
         if z.size == 0 or len(np.unique(target)) < 2:
@@ -266,7 +266,7 @@ class PlattScaler:
     slope: float = 1.0
     intercept: float = 0.0
 
-    def fit(self, scores: np.ndarray, y: np.ndarray) -> "PlattScaler":
+    def fit(self, scores: np.ndarray, y: np.ndarray) -> PlattScaler:
         z = logit(np.asarray(scores, dtype="float64"))
         target = np.asarray(y, dtype="float64")
         if z.size == 0 or np.unique(target).size < 2:
@@ -290,7 +290,7 @@ class IsotonicScaler:
     _f: Callable[[np.ndarray], np.ndarray] | None = None
     knots: tuple[list[float], list[float]] | None = None
 
-    def fit(self, scores: np.ndarray, y: np.ndarray) -> "IsotonicScaler":
+    def fit(self, scores: np.ndarray, y: np.ndarray) -> IsotonicScaler:
         from sklearn.isotonic import IsotonicRegression
 
         x = np.asarray(scores, dtype="float64")
@@ -522,7 +522,7 @@ def pd_unique(values: np.ndarray) -> list[object]:
     import pandas as pd
 
     series = pd.Series(values, dtype="object")
-    out = [v for v in series.dropna().unique().tolist()]
+    out = list(series.dropna().unique().tolist())
     if series.isna().any():
         out.append("__missing__")
     return sorted(out, key=str)

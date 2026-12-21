@@ -11,10 +11,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from sepsis_risk.config import DEFAULT_PROTECTED_ATTRS, LEAKAGE_BLACKLIST, Settings
 from sepsis_risk.cohort import temporal_split
+from sepsis_risk.config import DEFAULT_PROTECTED_ATTRS, LEAKAGE_BLACKLIST, Settings
 from sepsis_risk.features import build_feature_frame, design_columns, split_features
-
 
 # ---------------------------------------------------------------------------
 # design_columns: blacklist + protected-attribute stripping
@@ -110,7 +109,7 @@ def test_temporal_split_keeps_every_subject_in_one_split():
     assert all(g for g in groups)
     assert not (groups[0] & groups[1]) and not (groups[0] & groups[2]) and not (groups[1] & groups[2])
 
-    stay_to_subject = dict(zip(stays["stay_id"], stays["subject_id"]))
+    stay_to_subject = dict(zip(stays["stay_id"], stays["subject_id"], strict=False))
     subj_sets = [{stay_to_subject[s] for s in g} for g in groups]
     assert not (subj_sets[0] & subj_sets[1]) and not (subj_sets[0] & subj_sets[2]) and not (subj_sets[1] & subj_sets[2])
     # Both stays of a repeated subject land together.

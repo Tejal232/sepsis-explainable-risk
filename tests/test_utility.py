@@ -77,7 +77,7 @@ def test_lead_time_and_actionable_sensitivity():
         rows.append({"stay_id": "B", "hour": h, "t_sep_hour": 10.0, "y": 0})
     matrix = pd.DataFrame(rows)
     # Stay A starts alerting at hour 5 (lead 5); stay B never alerts before onset.
-    p = np.array([0.9 if (sid == "A" and hour >= 5) else 0.1 for sid, hour in zip(matrix["stay_id"], matrix["hour"])])
+    p = np.array([0.9 if (sid == "A" and hour >= 5) else 0.1 for sid, hour in zip(matrix["stay_id"], matrix["hour"], strict=False)])
     table = lead_time_table(matrix, p, tau=0.5)
     by_stay = table.set_index("stay_id")
     assert by_stay.loc["A", "detected"] and by_stay.loc["A", "lead_hours"] == pytest.approx(5.0)

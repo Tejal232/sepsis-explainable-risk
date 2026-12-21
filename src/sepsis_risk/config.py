@@ -223,7 +223,7 @@ class Settings:
     dynamo_table: str = ""
 
     @classmethod
-    def from_env(cls, **overrides: Any) -> "Settings":
+    def from_env(cls, **overrides: Any) -> Settings:
         """Build settings from ``.env``-style variables, then apply explicit overrides."""
         base = cls(
             dataset=os.getenv("SER_DATASET", "synthetic"),

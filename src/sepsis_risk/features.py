@@ -18,8 +18,8 @@ Design choices worth stating in an interview:
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Iterable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -56,7 +56,7 @@ class Dataset:
     def n_positives(self) -> int:
         return int(np.sum(self.y))
 
-    def subset(self, mask: np.ndarray | Sequence[int]) -> "Dataset":
+    def subset(self, mask: np.ndarray | Sequence[int]) -> Dataset:
         idx = np.asarray(mask, dtype=bool) if isinstance(mask, np.ndarray) else np.asarray(mask)
         return Dataset(self.x[idx], self.y[idx], self.frame.loc[idx].reset_index(drop=True), self.spec)
 
@@ -68,7 +68,7 @@ class FeaturePrep:
     columns: list[str] = field(default_factory=list)
     medians: dict[str, float] = field(default_factory=dict)
 
-    def fit(self, frame: pd.DataFrame) -> "FeaturePrep":
+    def fit(self, frame: pd.DataFrame) -> FeaturePrep:
         self.columns = list(frame.columns)
         self.medians = {
             c: float(pd.to_numeric(frame[c], errors="coerce").median(skipna=True) or 0.0)
@@ -96,7 +96,7 @@ class FeaturePrep:
         return {"columns": self.columns, "medians": self.medians}
 
     @classmethod
-    def from_dict(cls, payload: dict[str, object]) -> "FeaturePrep":
+    def from_dict(cls, payload: dict[str, object]) -> FeaturePrep:
         return cls(columns=list(payload["columns"]), medians={k: float(v) for k, v in payload["medians"].items()})  # type: ignore[arg-type]
 
 
@@ -258,7 +258,7 @@ def _family(column: str) -> str:
         return "sofa"
     if any(column.startswith(f"{v}_") for v in VITAL_COLUMNS):
         return "vital_trend" if "_slope_" in column or "_min_" in column else "vital"
-    if any(column.startswith(f"{l}_") for l in LAB_COLUMNS):
+    if any(column.startswith(f"{lbl}_") for lbl in LAB_COLUMNS):
         return "lab_trend" if "_slope_" in column or "_min_" in column else "lab"
     if column in STATIC_COLUMNS:
         return "static"

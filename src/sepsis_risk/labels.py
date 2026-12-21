@@ -22,8 +22,8 @@ query ``mimic-iv/concepts_postgres/sepsis/sepsis3.sql``.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 import numpy as np
 import pandas as pd
@@ -72,7 +72,7 @@ class LabelConfig:
     oliguria_moderate_ml: float = 500.0
 
     @classmethod
-    def from_settings(cls, s: Settings) -> "LabelConfig":
+    def from_settings(cls, s: Settings) -> LabelConfig:
         return cls(
             horizon_hours=s.horizon_hours,
             lead_buffer_hours=s.lead_buffer_hours,
@@ -318,12 +318,14 @@ def build_sepsis3_labels(
     """
     work = add_sofa_columns(hourly, cfg)
     rows: list[dict[str, object]] = []
-    by_stay = {sid: g for sid, g in work.groupby("stay_id", sort=False)}
+    # dict(work.groupby(...)) is not an equivalent rewrite: under pandas 3 the groupby
+    # exposes a non-callable .keys, so dict() takes its mapping path and raises TypeError.
+    by_stay = {sid: g for sid, g in work.groupby("stay_id", sort=False)}  # noqa: C416
     cult_by_stay = _group_hours(cultures)
     abx_by_stay = _group_hours(antibiotics)
 
     for stay in stays.itertuples(index=False):
-        sid = getattr(stay, "stay_id")
+        sid = stay.stay_id
         los = float(getattr(stay, "los_hours", np.nan))
         if not np.isfinite(los) or los < cfg.min_los_hours:
             continue
@@ -394,10 +396,7 @@ def make_patient_hour_matrix(
         start = int(np.ceil(cfg.lead_buffer_hours))
         stop = int(np.floor(last_scored - cfg.lead_buffer_hours))
         for t in range(start, stop + 1):
-            if has_event:
-                y = int(t < t_sep <= t + cfg.horizon_hours)
-            else:
-                y = 0
+            y = int(t < t_sep <= t + cfg.horizon_hours) if has_event else 0
             rows.append((r.stay_id, t, y, t_sep if has_event else np.nan))
     return pd.DataFrame(rows, columns=["stay_id", "hour", "y", "t_sep_hour"])
 

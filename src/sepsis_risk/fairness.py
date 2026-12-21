@@ -7,13 +7,13 @@ model. A subgroup that fails calibration blocks release even when the pooled num
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, Sequence
 
 import numpy as np
 import pandas as pd
 
-from .calibration import calibration_report, expected_calibration_error
+from .calibration import calibration_report
 from .config import DEFAULT_PROTECTED_ATTRS, SUCCESS_TARGETS
 
 __all__ = [
@@ -122,7 +122,7 @@ def gap_summary(
 ) -> dict[str, float]:
     """Maximum absolute gap of each risk metric versus each attribute's majority group."""
     metrics = ("auroc", "mean_predicted", "brier", "calibration_slope")
-    worst = {m: 0.0 for m in metrics}
+    worst = dict.fromkeys(metrics, 0.0)
     detail: list[dict[str, object]] = []
     for attr in attributes:
         ref = majority_reference(table, attr)
@@ -314,7 +314,7 @@ def render_markdown(report: EquityReport, *, dataset_label: str = "MIMIC-IV") ->
         "- `mean_predicted` is the average risk assigned to the group; a gap there means the risk",
         "  scale itself differs, which is a calibration problem at the bedside, not a ranking problem.",
         "- `flag = small_cell` groups are excluded from the gate and must be reported with",
-        f"  bootstrap intervals (see :func:`bootstrap_ci`), never omitted from this table.",
+        "  bootstrap intervals (see :func:`bootstrap_ci`), never omitted from this table.",
         "- `expected_calibration_error` and `calibration_slope` are computed within each group.",
         "",
     ]

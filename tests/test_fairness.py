@@ -87,7 +87,7 @@ def test_bootstrap_ci_brackets_the_point_estimate():
     y = (rng.uniform(size=400) < 0.3).astype("float64")
     p = np.clip(y * 0.4 + rng.uniform(size=400) * 0.2, 0, 1)
     lo, hi = bootstrap_ci(lambda yy, pp: yy.mean(), y, p, n_boot=200, seed=1)
-    assert lo <= hi and 0.0 <= lo and hi <= 1.0
+    assert lo <= hi and lo >= 0.0 and hi <= 1.0
 
 
 def test_equity_report_flags_a_discriminatory_subgroup():
