@@ -34,20 +34,25 @@ def _as_bool_alert(p: np.ndarray, tau: float) -> np.ndarray:
     return np.asarray(p, dtype="float64") >= float(tau)
 
 
-def net_benefit(y: np.ndarray, alert: np.ndarray | Sequence[bool]) -> float:
+def net_benefit(y: np.ndarray, alert: np.ndarray | Sequence[bool], tau: float) -> float:
     """Decision-curve net benefit per patient: ``TP/n - FP/n * (tau / (1 - tau))``.
 
-    The caller supplies the decision weight explicitly through
-    :func:`decision_curve`, which keeps the weighting visible in the sweep table instead of
-    burying it inside a library call.
+    ``tau`` is the exchange weight, not a rounding detail: it is the price of one
+    false alert in units of one true detection at that operating point, so the
+    number is only comparable to :func:`treat_all_net_benefit` - which takes the
+    same ``tau`` - if the same weight is applied. Dropping it made the sweep
+    constant in ``tau`` and biased the argmax toward 0.5, the one threshold where
+    the weight happens to equal 1.
     """
     y = np.asarray(y, dtype="float64")
     a = np.asarray(alert, dtype=bool)
     if y.size == 0:
         return float("nan")
+    if not 0.0 < float(tau) < 1.0:
+        return float("nan")
     tp = float(np.sum((a) & (y > 0.5)))
     fp = float(np.sum((a) & (y <= 0.5)))
-    return (tp - fp) / y.size
+    return (tp - fp * (float(tau) / (1.0 - float(tau)))) / y.size
 
 
 def treat_all_net_benefit(y: np.ndarray, tau: float) -> float:
@@ -82,7 +87,7 @@ def decision_curve(
             {
                 "threshold": float(tau),
                 "model": model_name,
-                "net_benefit": net_benefit(y, alert),
+                "net_benefit": net_benefit(y, alert, tau),
                 "net_benefit_treat_all": treat_all_net_benefit(y, tau),
                 "net_benefit_treat_none": treat_none_net_benefit(),
                 "sensitivity": _safe_div(np.sum(alert & (y > 0.5)), np.sum(y > 0.5)),
@@ -301,7 +306,7 @@ def choose_threshold(
             continue
         alert = _as_bool_alert(p, tau)
         bur = burden(tau)
-        nb = net_benefit(y, alert)
+        nb = net_benefit(y, alert, tau)
         if not (bur <= max_alerts_per_100_bed_days) or nb <= min_net_benefit:
             continue
         if best is None or nb > best.net_benefit:
@@ -319,7 +324,7 @@ def choose_threshold(
         alert = _as_bool_alert(p, tau)
         best = ThresholdChoice(
             tau=float(tau),
-            net_benefit=net_benefit(y, alert),
+            net_benefit=net_benefit(y, alert, tau),
             alerts_per_100_bed_days=burden(tau),
             sensitivity_with_lead_time=float(_safe_div(np.sum(alert & (y > 0.5)), np.sum(y > 0.5))),
             maximised_subject_to_burden=False,
@@ -344,7 +349,7 @@ def utility_report(
     table = lead_time_table(matrix, p, tau, t_sep_col=t_sep_col, hour_col=hour_col, stay_col=stay_col)
     stats = lead_time_stats(table)
     return {
-        "net_benefit_at_threshold": net_benefit(y, alert),
+        "net_benefit_at_threshold": net_benefit(y, alert, tau),
         "net_benefit_treat_all": treat_all_net_benefit(y, tau),
         "net_benefit_treat_none": treat_none_net_benefit(),
         "alerts_per_100_bed_days": float(100.0 * np.sum(alert) / bed_days) if bed_days else float("nan"),

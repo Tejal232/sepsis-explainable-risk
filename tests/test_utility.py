@@ -28,8 +28,9 @@ from sepsis_risk.utility import (
 def test_net_benefit_counts_true_and_false_positives_per_patient():
     y = np.array([1.0, 1.0, 0.0, 0.0])
     alert = np.array([True, True, True, False])
-    # (2 TP - 1 FP) / 4 = 0.25
-    assert net_benefit(y, alert) == pytest.approx(0.25)
+    # (2 TP - 1 FP) / 4 = 0.25, and tau = 0.5 is where the exchange weight is 1.
+    assert net_benefit(y, alert, 0.5) == pytest.approx(0.25)
+    assert net_benefit(y, alert, 0.2) == pytest.approx((2 - 0.25) / 4)
 
 
 def test_treat_all_net_benefit_matches_prevalence_formula():
